@@ -6,7 +6,11 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function loadMainProcess(permissionPromptResponse = 0, isPackaged = false) {
+function loadMainProcess(
+    permissionPromptResponse = 0,
+    isPackaged = false,
+    userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dl-desktop user data "))
+) {
     const appHandlers = new Map();
     const windows = [];
     const requestHandlers = {};
@@ -21,6 +25,10 @@ function loadMainProcess(permissionPromptResponse = 0, isPackaged = false) {
 
     const app = {
         isPackaged,
+        getPath(name) {
+            assert.equal(name, "userData");
+            return userDataDirectory;
+        },
         whenReady() {
             return {
                 then(callback) {
@@ -151,6 +159,86 @@ test("main process creates its window after readiness with isolated content", ()
     assert.equal(path.isAbsolute(windows[0].options.webPreferences.preload), true);
     assert.equal(windows[0].options.icon, path.join(__dirname, "..", "icon.png"));
     assert.equal(windows[0].loadedURL, "https://duolingo.com");
+});
+
+test("main process adds the default window configuration to the Preferences file before readiness", () => {
+    const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dl-desktop user data "));
+    const preferencesPath = path.join(userDataDirectory, "Preferences");
+    const { readyCallback, windows } = loadMainProcess(0, false, userDataDirectory);
+
+    assert.deepEqual(JSON.parse(fs.readFileSync(preferencesPath, "utf8")), {
+        window: { width: 1280, height: 800, zoomFactor: 1 },
+    });
+
+    readyCallback();
+    assert.equal(windows[0].options.width, 1280);
+    assert.equal(windows[0].options.height, 800);
+    assert.equal(windows[0].options.webPreferences.zoomFactor, 1);
+});
+
+test("main process applies configured window values and completes missing defaults", () => {
+    const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dl-desktop user data "));
+    const preferencesPath = path.join(userDataDirectory, "Preferences");
+    fs.writeFileSync(
+        preferencesPath,
+        JSON.stringify({ browser: { has_seen_welcome_page: false }, window: { width: 1600, zoomFactor: 1.25 } })
+    );
+    const { readyCallback, windows } = loadMainProcess(0, false, userDataDirectory);
+    readyCallback();
+
+    assert.equal(windows[0].options.width, 1600);
+    assert.equal(windows[0].options.height, 800);
+    assert.equal(windows[0].options.webPreferences.zoomFactor, 1.25);
+    assert.deepEqual(JSON.parse(fs.readFileSync(preferencesPath, "utf8")), {
+        browser: { has_seen_welcome_page: false },
+        window: { width: 1600, zoomFactor: 1.25, height: 800 },
+    });
+});
+
+test("main process replaces invalid window configuration values with the defaults", () => {
+    for (const window of [{ width: -5, height: 700.5, zoomFactor: "2" }, 5, null, []]) {
+        const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dl-desktop user data "));
+        const preferencesPath = path.join(userDataDirectory, "Preferences");
+        fs.writeFileSync(preferencesPath, JSON.stringify({ window }));
+        const { readyCallback, windows } = loadMainProcess(0, false, userDataDirectory);
+        readyCallback();
+
+        assert.equal(windows[0].options.width, 1280);
+        assert.equal(windows[0].options.height, 800);
+        assert.equal(windows[0].options.webPreferences.zoomFactor, 1);
+        assert.deepEqual(JSON.parse(fs.readFileSync(preferencesPath, "utf8")), {
+            window: { width: 1280, height: 800, zoomFactor: 1 },
+        });
+    }
+});
+
+test("main process leaves a valid window configuration untouched", () => {
+    const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dl-desktop user data "));
+    const preferencesPath = path.join(userDataDirectory, "Preferences");
+    const preferences = JSON.stringify({ window: { width: 1024, height: 768, zoomFactor: 0.8 } }, null, 4);
+    fs.writeFileSync(preferencesPath, preferences);
+    const { readyCallback, windows } = loadMainProcess(0, false, userDataDirectory);
+    readyCallback();
+
+    assert.equal(windows[0].options.width, 1024);
+    assert.equal(windows[0].options.height, 768);
+    assert.equal(windows[0].options.webPreferences.zoomFactor, 0.8);
+    assert.equal(fs.readFileSync(preferencesPath, "utf8"), preferences);
+});
+
+test("main process leaves malformed Preferences files untouched", () => {
+    for (const contents of ["{ not json", "[]", "null"]) {
+        const userDataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "dl-desktop user data "));
+        const preferencesPath = path.join(userDataDirectory, "Preferences");
+        fs.writeFileSync(preferencesPath, contents);
+        const { readyCallback, windows } = loadMainProcess(0, false, userDataDirectory);
+        readyCallback();
+
+        assert.equal(windows[0].options.width, 1280);
+        assert.equal(windows[0].options.height, 800);
+        assert.equal(windows[0].options.webPreferences.zoomFactor, 1);
+        assert.equal(fs.readFileSync(preferencesPath, "utf8"), contents);
+    }
 });
 
 test("main process resolves its packaged window icon from Electron resources", () => {

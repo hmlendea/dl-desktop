@@ -46,6 +46,8 @@ dl-desktop
 
 The application opens Duolingo directly and applies the built-in privacy filters automatically.
 
+The window size and zoom factor can be set, while the application is closed, in the `window` entry of `~/.config/DL: language lessons/Preferences`.
+
 ## ⚠️ Known Limitations
 
 - This is an unofficial client and depends on Duolingo's web application.

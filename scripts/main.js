@@ -78,6 +78,11 @@ const trackingParams = [
     "mc_eid", "mc_cid",
     "_branch_match_id", "_branch_referrer",
 ];
+const defaultWindowConfiguration = {
+    width: 1280,
+    height: 800,
+    zoomFactor: 1,
+};
 const safeRedirectMethods = new Set(["GET", "HEAD"]);
 const redirectableProtocols = new Set(["http:", "https:"]);
 
@@ -263,10 +268,66 @@ function isAllowedNavigation(url) {
     }
 }
 
+function isPlainObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidWindowConfigurationValue(key, value) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+        return false;
+    }
+
+    return key === "zoomFactor" || Number.isInteger(value);
+}
+
+// Reads the window configuration from Chromium's Preferences file, writing the
+// default values in place of missing or invalid ones. This must run before the
+// app is ready, so that Chromium loads (and keeps) the values written here.
+function loadWindowConfiguration() {
+    const preferencesPath = path.join(app.getPath("userData"), "Preferences");
+    let preferences = {};
+    try {
+        preferences = JSON.parse(fs.readFileSync(preferencesPath, "utf8"));
+    } catch (error) {
+        if (error.code !== "ENOENT") {
+            // Leave an unreadable or malformed file to Chromium and use the defaults
+            return { ...defaultWindowConfiguration };
+        }
+    }
+
+    if (!isPlainObject(preferences)) {
+        return { ...defaultWindowConfiguration };
+    }
+
+    const storedConfiguration = isPlainObject(preferences.window) ? preferences.window : {};
+    const configuration = {};
+    for (const [key, defaultValue] of Object.entries(defaultWindowConfiguration)) {
+        const value = storedConfiguration[key];
+        configuration[key] = isValidWindowConfigurationValue(key, value) ? value : defaultValue;
+    }
+
+    const isUpToDate = Object.keys(configuration).every(
+        (key) => storedConfiguration[key] === configuration[key]
+    );
+    if (!isUpToDate) {
+        try {
+            fs.mkdirSync(path.dirname(preferencesPath), { recursive: true });
+            fs.writeFileSync(
+                preferencesPath,
+                JSON.stringify({ ...preferences, window: { ...storedConfiguration, ...configuration } })
+            );
+        } catch {
+            // The configuration still applies when the file cannot be written
+        }
+    }
+
+    return configuration;
+}
+
 function createWindow() {
     const mainWindow = new BrowserWindow({
-        width: 1280,
-        height: 800,
+        width: windowConfiguration.width,
+        height: windowConfiguration.height,
         icon: app.isPackaged
             ? path.join(process.resourcesPath, "icon.png")
             : path.join(__dirname, "..", "icon.png"),
@@ -274,6 +335,7 @@ function createWindow() {
             preload: path.join(__dirname, "preload.js"),
             contextIsolation: true,
             webviewTag: false,
+            zoomFactor: windowConfiguration.zoomFactor,
         },
     });
     let isShowingLoadError = false;
@@ -313,6 +375,8 @@ function createWindow() {
 
     mainWindow.loadURL("https://duolingo.com").catch(showLoadError);
 }
+
+const windowConfiguration = loadWindowConfiguration();
 
 app.whenReady().then(() => {
     installPrivacyHooks();
