@@ -8,6 +8,7 @@ This policy defines the process for responsible vulnerability reporting, coordin
 - [Reporting a Vulnerability](#-reporting-a-vulnerability)
 - [Scope](#-scope)
 - [Disclosure Policy](#-disclosure-policy)
+- [Automated Security Scanning](#-automated-security-scanning)
 
 ## 🛡️ Supported Versions
 
@@ -49,6 +50,14 @@ This project follows coordinated disclosure:
 3. Public disclosure is published after a fix, mitigation, or agreed risk decision is available.
 4. Credit is attributed in accordance with reporter preference and project policy.
 
-## 🙏 Recognition
+## � Automated Security Scanning
+
+This repository runs automated security scans on every push and pull request to `master`, and weekly on a schedule. The scan includes:
+- **CodeQL analysis** for vulnerabilities in the JavaScript and TypeScript source code.
+- **npm audit** for known vulnerabilities in the Node.js dependencies declared in `package-lock.json`.
+
+Results are published to the [Security](https://github.com/hmlendea/dl-desktop/security) tab and the [Actions](https://github.com/hmlendea/dl-desktop/actions/workflows/security.yml) workflow page.
+
+## �🙏 Recognition
 
 We appreciate responsible disclosure. Reporters who desire public attribution may be acknowledged in release notes, advisories, or a dedicated acknowledgements section.
