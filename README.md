@@ -1,6 +1,7 @@
 [![Donate](https://img.shields.io/badge/-%E2%99%A5%20Donate-%23ff69b4)](https://hmlendea.go.ro/funding)
 [![Latest Release](https://img.shields.io/github/v/release/hmlendea/dl-desktop)](https://github.com/hmlendea/dl-desktop/releases/latest)
 [![Build Status](https://github.com/hmlendea/dl-desktop/actions/workflows/node.js.yml/badge.svg)](https://github.com/hmlendea/dl-desktop/actions/workflows/node.js.yml)
+[![Security Scan](https://github.com/hmlendea/dl-desktop/actions/workflows/security.yml/badge.svg)](https://github.com/hmlendea/dl-desktop/actions/workflows/security.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org/licenses/gpl-3.0)
 
 # Duolingo Desktop
@@ -23,6 +24,7 @@ An unofficial Linux desktop application for Duolingo that wraps the official web
   - [Setup](#setup)
   - [Build](#build)
   - [Run](#run)
+- [GitHub Actions](#github-actions)
 - [Contributing](#contributing)
 - [Acknowledgements](#acknowledgements)
 - [Security](#security)
@@ -131,6 +133,13 @@ npm run build
 ```bash
 npm start
 ```
+
+## ⚙️ GitHub Actions
+
+| Workflow | Purpose | What it does |
+|----------|---------|--------------|
+| [Node.js CI](https://github.com/hmlendea/dl-desktop/blob/master/.github/workflows/node.js.yml) | Continuous integration | Installs dependencies with `npm ci`, runs the tests with `npm test`, and builds the Linux archive with `npm run build` on Node.js 24.x. |
+| [Security](https://github.com/hmlendea/dl-desktop/blob/master/.github/workflows/security.yml) | Automated security scanning | Installs dependencies with `npm ci`, checks for vulnerable packages with `npm audit`, and runs CodeQL analysis for JavaScript and TypeScript on pushes, pull requests, and a weekly schedule. |
 
 ## 🤝 Contributing
 
